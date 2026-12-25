@@ -84,6 +84,50 @@ Before the fix: 10 passed, 1 failed.
 After the fix: 11 passed, 0 failed.
 
 
+## Incident 3 - Slow lead listing
+
+### Reported Problem
+
+The leads list took several seconds to load when the
+application contained a few hundred leads.
+
+### Investigation
+
+The listing endpoint fetched all visible leads and then
+executed additional database queries inside a map()
+callback to retrieve owner names and note counts.
+
+A regression test using 500 leads, including 300 assigned
+leads, recorded 802 database reads including authentication.
+
+### Root Cause
+
+The endpoint exhibited an N+1 query pattern.
+
+The number of database queries increased with the number
+of leads. Each additional query introduced network overhead
+in the hosted production database.
+
+### Fix
+
+Replaced the per-lead database queries with a single SQL
+query using LEFT JOIN, COUNT(notes.id) and GROUP BY.
+
+LEFT JOIN preserves unassigned leads and leads without
+notes. Existing authorization rules and the API response
+structure were preserved.
+
+### Regression Testing
+
+Added test/list.test.js to measure database reads and
+verify owner names, note counts and unassigned leads.
+
+Database reads before fix: 802
+Database reads after fix: 2
+
+Before the fix: 11 passed, 1 failed.
+After the fix: 12 passed, 0 failed.
+
 
 ## Incident 4 – Unauthorized access to other teams' leads
 
