@@ -1,5 +1,90 @@
 # Lead Desk – Incident Report
 
+## Incident 1 - Missing leads in daily summary
+
+### Reported Problem
+
+Leads submitted during late-night hours were missing from
+the following morning's summary.
+
+### Investigation
+
+Examined digestWindow() and reproduced the issue by setting
+the Node.js process timezone to UTC.
+
+The calculated start timestamp differed from the expected
+timestamp by 5 hours and 30 minutes.
+
+### Root Cause
+
+The starting boundary relied on the server's local timezone,
+while the ending boundary explicitly specified IST.
+
+On a UTC-configured server, leads submitted between
+00:00 IST and 05:29:59.999 IST were excluded.
+
+### Fix
+
+Explicitly specified the +05:30 timezone offset for the
+starting boundary, making both boundaries independent
+of the server's timezone.
+
+### Regression Testing
+
+Added a regression test in test/digest.test.js using a
+controlled date and simulated UTC environment.
+
+Before the fix: 9 passed, 1 failed.
+After the fix: 10 passed, 0 failed.
+
+
+## Incident 2 - Inconsistent Leads Today counter
+
+### Reported Problem
+
+The dashboard counter occasionally displayed zero or an
+incorrect number of leads in production.
+
+### Investigation
+
+The application maintained the daily lead count using an
+in-memory variable.
+
+Multiple API instances shared the same database but maintained
+independent counters. A fresh instance initialized its counter
+to zero despite existing leads in the database.
+
+Additionally, the counter reset logic executed only when a
+new lead was submitted.
+
+### Root Cause
+
+The application depended on instance-local mutable state
+for a value that needed to remain consistent across instances.
+
+### Fix
+
+Removed the in-memory counter and its reset logic.
+
+Updated the stats endpoint to calculate the count directly
+from SQLite using COUNT(*) and explicit IST day boundaries
+converted to UTC.
+
+Used an inclusive starting boundary and an exclusive ending
+boundary.
+
+### Regression Testing
+
+Added test/stats.test.js with five records covering the
+previous, current and following IST days.
+
+The endpoint previously returned zero instead of three.
+
+Before the fix: 10 passed, 1 failed.
+After the fix: 11 passed, 0 failed.
+
+
+
 ## Incident 4 – Unauthorized access to other teams' leads
 
 ### Reported Problem
