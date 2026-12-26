@@ -220,3 +220,66 @@ edited content, migration tracking and fresh database seeding.
 
 Before the fix: 12 passed, 2 failed.
 After the fix: 14 passed, 0 failed.
+
+
+## Incident 6 - Duplicate submissions and thank-you emails
+
+### Reported Problem
+
+Some customers received multiple thank-you emails and
+appeared multiple times in the leads list.
+
+### Investigation
+
+The frontend generated a unique submission ID but allowed
+repeated submissions while a request was processing.
+
+The backend stored submission IDs without enforcing
+uniqueness. It also sent the thank-you email before
+inserting the lead into the database.
+
+Concurrent requests with identical submission IDs
+reproduced the issue.
+
+### Root Cause
+
+The application lacked database-enforced idempotency.
+Multiple requests could independently create leads and
+trigger email delivery.
+
+### Fix
+
+Added migration 005 to enforce uniqueness on submission_id.
+
+Existing duplicate submission IDs were cleared from later
+records while preserving the original lead records and
+their associated notes.
+
+Updated the backend to use INSERT ON CONFLICT DO NOTHING.
+
+New submissions create a lead, send a thank-you email and
+return HTTP 201.
+
+Duplicate submissions return HTTP 200 with the original
+lead ID without sending another email.
+
+Added frontend submission state to disable the Send button
+while processing a request. Failed requests retain their
+submission ID for retries.
+
+### Regression Testing
+
+Added four tests covering concurrent submissions,
+sequential retries, different submission IDs from the
+same customer and requests without submission IDs.
+
+Before the fix: 16 passed, 2 failed.
+After the fix: 18 passed, 0 failed.
+
+### Production Considerations
+
+A failure between database insertion and email delivery
+could leave a lead without a confirmation email.
+
+A transactional outbox with retry handling and delivery
+deduplication would improve reliability in production.
