@@ -177,3 +177,46 @@ creation, administrator access and member restrictions.
 
 Before the fix: 5 passed, 4 failed.
 After the fix: 9 passed, 0 failed.
+
+
+## Incident 5 - Missing notes after database migration
+
+### Reported Problem
+
+Existing lead notes appeared empty after the latest
+database migration.
+
+### Investigation
+
+Migration 003 introduced a new content column and attempted
+to populate it using the existing body column.
+
+The UPDATE statement used an incorrect WHERE condition,
+which excluded records requiring migration.
+
+The seed script also inserted notes into the body column
+without populating content.
+
+### Root Cause
+
+The migration used IS NOT NULL instead of IS NULL.
+The API subsequently retrieved note text from the
+unpopulated content column.
+
+### Fix
+
+Created migration 004 to populate missing content from
+the original body column while preserving existing content.
+
+Previously applied migrations were left unchanged.
+
+Updated the seed script to populate both body and content
+for newly generated notes.
+
+### Regression Testing
+
+Added tests covering database upgrades, preservation of
+edited content, migration tracking and fresh database seeding.
+
+Before the fix: 12 passed, 2 failed.
+After the fix: 14 passed, 0 failed.
